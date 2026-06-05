@@ -1,0 +1,6 @@
+[submodule "lime"]
+	path = lime
+	url = git@github.com:kusnezoff-alexander/hauptseminar_prada.git
+[submodule "simpler_magic"]
+	path = simpler_magic
+	url = https://github.com/ASIC2/SIMPLER-MAGIC.git
