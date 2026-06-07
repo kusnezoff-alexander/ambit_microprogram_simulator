@@ -583,10 +583,12 @@ class Emulator:
         # O0 = bit 0 of output, O1 = bit 1, etc.
         # For column 0:0[0] = bit 0, O1[ O0] = bit 1, etc.
         output = 0
-        for bit_pos in range(20):  # Max 20 output bits
+        any_output_set = False
+        for bit_pos in range(program.num_outputs):
             reg_name = f"O{bit_pos}"
             val = self.registers.get(reg_name, None)
             if val is not None:
+                any_output_set = True
                 # For vertical layout, read index 0 (column 0 = first column)
                 if isinstance(val, list):
                     if len(val) > 0 and val[0] == 1:
@@ -594,14 +596,8 @@ class Emulator:
                 elif val == 1:
                     output |= 1 << bit_pos
 
-        if output != 0:
+        if any_output_set:
             return output
-        # Handle case where output is 0 - check if O0 contains 0 (not None)
-        o0 = self.registers.get("O0", None)
-        if o0 is not None:
-            if isinstance(o0, list):
-                return o0[0] if len(o0) > 0 else 0
-            return o0
         return 0
 
 

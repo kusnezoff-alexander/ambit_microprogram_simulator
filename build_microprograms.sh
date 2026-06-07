@@ -17,12 +17,19 @@ cd "$SCRIPT_DIR"
 SKIP_AMBIT=0
 SKIP_RERAM=0
 FORCE=0
-for arg in "$@"; do
-  case "$arg" in
-    --skip-ambit) SKIP_AMBIT=1 ;;
-    --skip-reram) SKIP_RERAM=1 ;;
-    --force)      FORCE=1 ;;
+AMBIT_OUT="$SCRIPT_DIR/programs"
+RERAM_OUT="$SCRIPT_DIR/programs_reram"
+TIMEOUT=120
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --skip-ambit)  SKIP_AMBIT=1 ;;
+    --skip-reram)  SKIP_RERAM=1 ;;
+    --force)       FORCE=1 ;;
+    --ambit-out)   AMBIT_OUT="$2"; shift ;;
+    --reram-out)   RERAM_OUT="$2"; shift ;;
+    --timeout)     TIMEOUT="$2"; shift ;;
   esac
+  shift
 done
 
 JOBS=$(nproc 2>/dev/null || echo 4)
@@ -89,8 +96,9 @@ compile() {
     --lime-bin   "$LIME_BIN" \
     --abc-bin    "$ABC_BIN" \
     --simpler-dir "$SCRIPT_DIR/simpler_magic" \
-    --ambit-out  "$SCRIPT_DIR/programs" \
-    --reram-out  "$SCRIPT_DIR/programs_reram" \
+    --ambit-out  "$AMBIT_OUT" \
+    --reram-out  "$RERAM_OUT" \
+    --timeout    "$TIMEOUT" \
     "${@:2}"
 }
 

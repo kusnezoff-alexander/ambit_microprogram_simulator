@@ -15,6 +15,7 @@ Backend requirements
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import subprocess
 import sys
@@ -33,19 +34,36 @@ from programs_src.programs import build
 # ── helpers ───────────────────────────────────────────────────────────────────
 
 def _write_aig(name: str, tmp_dir: Path) -> Path:
-    aig_path = tmp_dir / f"{name}.aig"
+    aig_path = tmp_dir / f"{name}.aag"
     aig_path.write_text(build(name).to_aag())
     return aig_path
 
 
-def compile_ambit(name: str, lime_bin: Path, out_dir: Path) -> None:
+def compile_ambit(name: str, lime_bin: Path, out_dir: Path, timeout: int = 120) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as td:
-        aig = _write_aig(name, Path(td))
-        result = subprocess.run(
-            [str(lime_bin), str(aig)],
-            capture_output=True, text=True,
-        )
+    spec = PROGRAMS[name]
+
+    # Prefer lime's native named key — avoids AIG → MIG conversion overhead
+    if spec.lime_key is not None:
+        arg: str | Path = spec.lime_key
+        ctx = contextlib.nullcontext()
+    else:
+        _td = tempfile.TemporaryDirectory()
+        aig = _write_aig(name, Path(_td.name))
+        arg = aig
+        ctx = _td
+
+    with ctx:
+        try:
+            result = subprocess.run(
+                [str(lime_bin), str(arg)],
+                capture_output=True, text=True,
+                timeout=timeout,
+            )
+        except subprocess.TimeoutExpired:
+            print(f"[ambit] {name}: timed out after {timeout}s — skipping", file=sys.stderr)
+            return
+
     if result.returncode != 0:
         print(f"[ambit] {name}: lime failed\n{result.stderr}", file=sys.stderr)
         return
@@ -127,6 +145,8 @@ def main() -> None:
     parser.add_argument("--simpler-dir", default=str(ROOT / "simpler_magic"))
     parser.add_argument("--ambit-out",   default=str(ROOT / "programs"))
     parser.add_argument("--reram-out",   default=str(ROOT / "programs_reram"))
+    parser.add_argument("--timeout", type=int, default=120,
+                        metavar="SEC", help="Per-program timeout in seconds (ambit only, default 120)")
     args = parser.parse_args()
 
     names = list(PROGRAMS) if args.program == "all" else [args.program]
@@ -137,7 +157,7 @@ def main() -> None:
             sys.exit(1)
 
         if args.backend == "ambit":
-            compile_ambit(name, Path(args.lime_bin), Path(args.ambit_out))
+            compile_ambit(name, Path(args.lime_bin), Path(args.ambit_out), timeout=args.timeout)
         else:
             compile_reram(
                 name,
