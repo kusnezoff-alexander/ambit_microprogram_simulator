@@ -1,0 +1,3 @@
+# LLM command configuration for agents/add_backend.py
+# Override with environment variable: BACKEND_LLM_CMD="claude --print"
+llm_cmd: "claude --print"

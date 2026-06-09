@@ -1,3 +1,16 @@
+== Runner Report
+Runner report
+=============
+  Stop reason: IterationLimit(30)
+  Iterations: 30
+  Egraph size: 3538 nodes, 113 classes, 6181 memo
+  Rebuilds: 418
+  Total time: 0.023989513
+    Search:  (0.74) 0.017659841999999995
+    Apply:   (0.20) 0.00477411
+    Rebuild: (0.06) 0.001551282
+
+== Program
 AAP I0 T0
 AAP I1 ~DCC0
 AAP I1 T1
@@ -12,3 +25,9 @@ AP [DCC1, T0, T3]
 AAP I0 DCC0
 AAP ~DCC0 T2
 AAP [T0, T1, T2] O0
+
+== Timings
+t_runner: 24ms
+t_extractor: 82ms
+t_compiler: 0ms
+0	24	82	0	8	7	3	2	14	113	3538	6181

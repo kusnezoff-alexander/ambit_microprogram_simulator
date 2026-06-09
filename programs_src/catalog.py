@@ -41,9 +41,9 @@ PROGRAMS["fa"] = _spec(
 # ── N-bit operations ───────────────────────────────────────────────────────────
 for _n in [4, 8, 16, 32]:
     PROGRAMS[f"add{_n}"] = _spec(
-        f"add{_n}", f"{_n}-bit ripple-carry adder",
+        f"add{_n}", f"{_n}-bit adder (wrapping)",
         [Port("a", _n), Port("b", _n)],
-        [Port("result", _n + 1)],
+        [Port("result", _n)],
         lime_key=f"add{_n}",
     )
     PROGRAMS[f"sub{_n}"] = _spec(
