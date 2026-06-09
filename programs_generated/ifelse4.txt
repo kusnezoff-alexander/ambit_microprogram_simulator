@@ -1,0 +1,60 @@
+== Runner Report
+Runner report
+=============
+  Stop reason: NodeLimit(11040)
+  Iterations: 25
+  Egraph size: 8085 nodes, 1890 classes, 11056 memo
+  Rebuilds: 211
+  Total time: 0.028035082000000003
+    Search:  (0.72) 0.020149663999999998
+    Apply:   (0.22) 0.006087946
+    Rebuild: (0.06) 0.0017935140000000002
+
+== Program
+AAP C0 T0
+AAP C0 DCC1
+AAP I3 T1
+AAP I7 T2
+AAP [T0, T1, T2] S1
+AAP I2 [~DCC0, T0]
+AAP I6 T3
+AP [DCC1, T0, T3]
+AAP C1 T1
+AAP I6 T2
+AP [DCC0, T1, T2]
+AAP I10 T2
+AAP [T0, T1, T2] O2
+AAP C0 T0
+AAP I1 T1
+AAP I5 T2
+AAP [T0, T1, T2] S2
+AAP C0 T0
+AAP I0 ~DCC0
+AAP I0 T1
+AAP I4 T2
+AP [T0, T1, T2]
+AAP I8 T1
+AAP C0 T2
+AP [DCC0, T1, T2]
+AAP C1 T2
+AAP [T0, T1, T2] O0
+AAP I3 ~DCC0
+AAP C1 T1
+AAP I7 T2
+AP [DCC0, T1, T2]
+AAP I11 T0
+AAP S1 T2
+AAP [T0, T1, T2] O3
+AAP I1 ~DCC0
+AAP C1 T1
+AAP I5 T2
+AP [DCC0, T1, T2]
+AAP I9 T0
+AAP S2 T2
+AAP [T0, T1, T2] O1
+
+== Timings
+t_runner: 28ms
+t_extractor: 235ms
+t_compiler: 0ms
+0	28	235	0	25	25	12	4	41	1890	8085	11056
