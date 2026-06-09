@@ -197,8 +197,10 @@ function generateRandom() {
         numOperands = 1;
         if (name.startsWith('add') || name.startsWith('sub') || name.startsWith('mul') ||
             name.startsWith('min') || name.startsWith('max') || name.startsWith('gt') ||
-            name.startsWith('ge') || name.startsWith('eq') || name.startsWith('ifelse')) {
+            name.startsWith('ge') || name.startsWith('eq')) {
             numOperands = 2;
+        } else if (name.startsWith('ifelse') || name === 'fa') {
+            numOperands = 3;
         }
     }
 
@@ -307,7 +309,7 @@ function loadProgram() {
         isBinaryOp = name.startsWith('add') || name.startsWith('sub') ||
             name.startsWith('mul') || name.startsWith('min') || name.startsWith('max') ||
             name.startsWith('gt') || name.startsWith('ge') || name.startsWith('eq') ||
-            name.startsWith('ifelse');
+            name.startsWith('ifelse') || name === 'fa';
         if (name === 'fa') { bitWidth = 1; }
         else { bitWidth = parseInt(name.replace(/\D/g, '')); }
     }
@@ -344,7 +346,7 @@ function loadProgram() {
     if (activeBackend.initRegisters) {
         activeBackend.initRegisters(program, inputArray, isBinaryOp, bitWidth, registers);
     } else {
-        initRegistersDefault(program, inputArray, isBinaryOp);
+        initRegistersDefault(program, inputArray, isBinaryOp, name);
     }
 
     // Show main area
@@ -389,8 +391,9 @@ function parseInputArray(inputStr) {
 }
 
 // Default (Ambit-style vertical) register initialization
-function initRegistersDefault(program, inputArray, isBinaryOp) {
+function initRegistersDefault(program, inputArray, isBinaryOp, progName) {
     const allRows = getAllRowNames(program);
+    const isIfelse = progName && progName.startsWith('ifelse');
 
     for (const rowName of allRows) {
         if (rowName.startsWith('I')) {
@@ -402,12 +405,21 @@ function initRegistersDefault(program, inputArray, isBinaryOp) {
                 for (let col = 0; col < maxCol; col++) {
                     const colData = inputArray[col];
                     if (Array.isArray(colData)) {
-                        for (let opIdx = 0; opIdx < colData.length; opIdx++) {
-                            const operandVal = colData[opIdx];
-                            const startInputIdx = opIdx * bitWidth;
-                            if (inputIdx >= startInputIdx && inputIdx < startInputIdx + bitWidth) {
-                                const bitPos = inputIdx - startInputIdx;
-                                registers[rowName][col] = (operandVal >> bitPos) & 1;
+                        if (isIfelse) {
+                            // Interleaved layout: I_{3k}=cond[k], I_{3k+1}=A[k], I_{3k+2}=B[k]
+                            const opIdx = inputIdx % 3;
+                            const bitPos = Math.floor(inputIdx / 3);
+                            if (opIdx < colData.length) {
+                                registers[rowName][col] = (colData[opIdx] >> bitPos) & 1;
+                            }
+                        } else {
+                            for (let opIdx = 0; opIdx < colData.length; opIdx++) {
+                                const operandVal = colData[opIdx];
+                                const startInputIdx = opIdx * bitWidth;
+                                if (inputIdx >= startInputIdx && inputIdx < startInputIdx + bitWidth) {
+                                    const bitPos = inputIdx - startInputIdx;
+                                    registers[rowName][col] = (operandVal >> bitPos) & 1;
+                                }
                             }
                         }
                     }
@@ -836,6 +848,7 @@ function renderResult() {
                     if (vals[col] === 1) outVal |= (1 << bitPos);
                 }
             }
+            outVal = outVal >>> 0;
             outputVals.push(allNull ? null : outVal);
         }
     }
@@ -873,9 +886,10 @@ function renderResult() {
     let outputDisplay;
     if (isSub) {
         const maxSigned = bitWidth >= 32 ? 0x7FFFFFFF : (1 << (bitWidth - 1));
+        const twoNDisplay = bitWidth >= 32 ? 0x100000000 : (1 << bitWidth);
         outputDisplay = displayOutputs.map(v => {
             if (v === null) return '?';
-            if (v > maxSigned) return v - (1 << bitWidth);
+            if (v > maxSigned) return v - twoNDisplay;
             return v;
         });
     } else {
@@ -899,6 +913,7 @@ function renderResult() {
     const numOperands = inputPerLane.length > 0 ? inputPerLane[0].values.length : 1;
     const operandLabels = numOperands === 1 ? ['Input']
         : numOperands === 2 ? ['A', 'B']
+        : numOperands === 3 && progName === 'fa' ? ['A', 'B', 'Cin']
         : numOperands === 3 ? ['Cond', 'A', 'B']
         : Array.from({length: numOperands}, (_, i) => 'Op' + i);
 
@@ -1083,6 +1098,9 @@ function computeExpected(progName, inputArray, displayOutputs, numInputs) {
     } else if (pn.startsWith('ifelse')) {
         const result = computeIfelseExpected();
         expected = result.expected; correct = result.correct;
+    } else if (pn === 'fa') {
+        const result = computeFaExpected();
+        expected = result.expected; correct = result.correct;
     }
 
     return { expected, correct };
@@ -1133,8 +1151,9 @@ function computeExpected(progName, inputArray, displayOutputs, numInputs) {
             for (let c = 0; c < numCols2; c++) {
                 exp.push((operands[0][c] || 0) - (operands[1][c] || 0));
             }
+            const twoN = bitWidth >= 32 ? 0x100000000 : (1 << bitWidth);
             const displayOutputsSigned = displayOutputs.map(v => {
-                if (v > maxSigned) return v - (1 << bitWidth);
+                if (v > maxSigned) return v - twoN;
                 return v;
             });
             for (let c = 0; c < exp.length; c++) {
@@ -1153,7 +1172,38 @@ function computeExpected(progName, inputArray, displayOutputs, numInputs) {
             const numCols2 = operands.length > 0 ? operands[0].length : 1;
             for (let c = 0; c < numCols2; c++) {
                 const cond = operands[0][c] || 0;
-                exp.push(cond ? (operands[1][c] || 0) : (operands[2] ? (operands[2][c] || 0) : 0));
+                const A = operands[1] ? (operands[1][c] || 0) : 0;
+                const B = operands[2] ? (operands[2][c] || 0) : 0;
+                let res = 0;
+                for (let bit = 0; bit < bitWidth; bit++) {
+                    const cBit = (cond >> bit) & 1;
+                    const aBit = (A >> bit) & 1;
+                    const bBit = (B >> bit) & 1;
+                    res |= (cBit ? aBit : bBit) << bit;
+                }
+                exp.push(res >>> 0);
+            }
+            for (let c = 0; c < exp.length; c++) {
+                if (displayOutputs[c] !== exp[c]) allCorrect = false;
+            }
+        }
+        return { expected: exp, correct: allCorrect };
+    }
+
+    function computeFaExpected() {
+        let allCorrect = true;
+        const exp = [];
+        const inputStr = document.getElementById('inputVal').value;
+        if (inputStr.startsWith('[[') && inputStr.endsWith(']]')) {
+            const operands = parseNestedOperands(inputStr);
+            const numCols2 = operands.length > 0 ? operands[0].length : 1;
+            for (let c = 0; c < numCols2; c++) {
+                const a = (operands[0][c] || 0) & 1;
+                const b = (operands[1] ? (operands[1][c] || 0) : 0) & 1;
+                const cin = (operands[2] ? (operands[2][c] || 0) : 0) & 1;
+                const sum = a ^ b ^ cin;
+                const carry = (a & b) | (b & cin) | (a & cin);
+                exp.push(sum | (carry << 1));
             }
             for (let c = 0; c < exp.length; c++) {
                 if (displayOutputs[c] !== exp[c]) allCorrect = false;

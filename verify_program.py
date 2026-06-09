@@ -580,8 +580,6 @@ class Emulator:
 
         # Reconstruct output from O0, O1, O2, ... (vertical layout)
         # Each O register stores one bit per column
-        # O0 = bit 0 of output, O1 = bit 1, etc.
-        # For column 0:0[0] = bit 0, O1[ O0] = bit 1, etc.
         output = 0
         any_output_set = False
         for bit_pos in range(program.num_outputs):
@@ -852,6 +850,321 @@ def verify_sub(
     return passed, failed
 
 
+def verify_mul(
+    bitwidth: int, program: Program, num_tests: int = 100
+) -> Tuple[int, int]:
+    """Verify multiply function (two operands, output is 2*bitwidth bits)."""
+    passed = 0
+    failed = 0
+
+    emulator = Emulator(bitwidth=bitwidth)
+
+    test_pairs = []
+    test_pairs.append((0, 0))
+    test_pairs.append((0, 1))
+    test_pairs.append((1, 0))
+    test_pairs.append((1, 1))
+    if bitwidth < 32:
+        test_pairs.append(((1 << bitwidth) - 1, (1 << bitwidth) - 1))
+
+    import random
+    random.seed(42)
+    max_val = min((1 << bitwidth) - 1, (1 << 16) - 1)
+    for _ in range(num_tests - len(test_pairs)):
+        test_pairs.append((random.randint(0, max_val), random.randint(0, max_val)))
+
+    out_mask = (1 << (2 * bitwidth)) - 1
+
+    for a, b in test_pairs:
+        expected = (a * b) & out_mask
+
+        input_values = []
+        for i in range(bitwidth):
+            input_values.append((a >> i) & 1)
+        for i in range(bitwidth):
+            input_values.append((b >> i) & 1)
+
+        result = emulator.run_program(program, input_values)
+
+        if result == expected:
+            passed += 1
+        else:
+            failed += 1
+            if failed <= 5:
+                print(f"  FAIL: mul({a}, {b}) = expected {expected}, got {result}")
+
+    return passed, failed
+
+
+def verify_min(
+    bitwidth: int, program: Program, num_tests: int = 100
+) -> Tuple[int, int]:
+    """Verify min function (unsigned minimum of two operands)."""
+    passed = 0
+    failed = 0
+
+    emulator = Emulator(bitwidth=bitwidth)
+
+    test_pairs = []
+    test_pairs.append((0, 0))
+    test_pairs.append((0, 1))
+    test_pairs.append((1, 0))
+    if bitwidth < 32:
+        test_pairs.append(((1 << bitwidth) - 1, 0))
+        test_pairs.append((0, (1 << bitwidth) - 1))
+
+    import random
+    random.seed(42)
+    max_val = min((1 << bitwidth) - 1, (1 << 16) - 1)
+    for _ in range(num_tests - len(test_pairs)):
+        test_pairs.append((random.randint(0, max_val), random.randint(0, max_val)))
+
+    for a, b in test_pairs:
+        expected = min(a, b)
+
+        input_values = []
+        for i in range(bitwidth):
+            input_values.append((a >> i) & 1)
+        for i in range(bitwidth):
+            input_values.append((b >> i) & 1)
+
+        result = emulator.run_program(program, input_values)
+
+        if result == expected:
+            passed += 1
+        else:
+            failed += 1
+            if failed <= 5:
+                print(f"  FAIL: min({a}, {b}) = expected {expected}, got {result}")
+
+    return passed, failed
+
+
+def verify_max(
+    bitwidth: int, program: Program, num_tests: int = 100
+) -> Tuple[int, int]:
+    """Verify max function (unsigned maximum of two operands)."""
+    passed = 0
+    failed = 0
+
+    emulator = Emulator(bitwidth=bitwidth)
+
+    test_pairs = []
+    test_pairs.append((0, 0))
+    test_pairs.append((0, 1))
+    test_pairs.append((1, 0))
+    if bitwidth < 32:
+        test_pairs.append(((1 << bitwidth) - 1, 0))
+        test_pairs.append((0, (1 << bitwidth) - 1))
+
+    import random
+    random.seed(42)
+    max_val = min((1 << bitwidth) - 1, (1 << 16) - 1)
+    for _ in range(num_tests - len(test_pairs)):
+        test_pairs.append((random.randint(0, max_val), random.randint(0, max_val)))
+
+    for a, b in test_pairs:
+        expected = max(a, b)
+
+        input_values = []
+        for i in range(bitwidth):
+            input_values.append((a >> i) & 1)
+        for i in range(bitwidth):
+            input_values.append((b >> i) & 1)
+
+        result = emulator.run_program(program, input_values)
+
+        if result == expected:
+            passed += 1
+        else:
+            failed += 1
+            if failed <= 5:
+                print(f"  FAIL: max({a}, {b}) = expected {expected}, got {result}")
+
+    return passed, failed
+
+
+def verify_gt(
+    bitwidth: int, program: Program, num_tests: int = 100
+) -> Tuple[int, int]:
+    """Verify gt function (unsigned greater-than, returns 1-bit result)."""
+    passed = 0
+    failed = 0
+
+    emulator = Emulator(bitwidth=bitwidth)
+
+    test_pairs = []
+    test_pairs.append((0, 0))
+    test_pairs.append((0, 1))
+    test_pairs.append((1, 0))
+    test_pairs.append((1, 1))
+    if bitwidth < 32:
+        test_pairs.append(((1 << bitwidth) - 1, 0))
+        test_pairs.append((0, (1 << bitwidth) - 1))
+
+    import random
+    random.seed(42)
+    max_val = min((1 << bitwidth) - 1, (1 << 16) - 1)
+    for _ in range(num_tests - len(test_pairs)):
+        test_pairs.append((random.randint(0, max_val), random.randint(0, max_val)))
+
+    for a, b in test_pairs:
+        expected = 1 if a > b else 0
+
+        input_values = []
+        for i in range(bitwidth):
+            input_values.append((a >> i) & 1)
+        for i in range(bitwidth):
+            input_values.append((b >> i) & 1)
+
+        result = emulator.run_program(program, input_values)
+
+        if result == expected:
+            passed += 1
+        else:
+            failed += 1
+            if failed <= 5:
+                print(f"  FAIL: gt({a}, {b}) = expected {expected}, got {result}")
+
+    return passed, failed
+
+
+def verify_ge(
+    bitwidth: int, program: Program, num_tests: int = 100
+) -> Tuple[int, int]:
+    """Verify ge function (unsigned greater-than-or-equal, returns 1-bit result)."""
+    passed = 0
+    failed = 0
+
+    emulator = Emulator(bitwidth=bitwidth)
+
+    test_pairs = []
+    test_pairs.append((0, 0))
+    test_pairs.append((0, 1))
+    test_pairs.append((1, 0))
+    test_pairs.append((1, 1))
+    if bitwidth < 32:
+        test_pairs.append(((1 << bitwidth) - 1, 0))
+        test_pairs.append((0, (1 << bitwidth) - 1))
+
+    import random
+    random.seed(42)
+    max_val = min((1 << bitwidth) - 1, (1 << 16) - 1)
+    for _ in range(num_tests - len(test_pairs)):
+        test_pairs.append((random.randint(0, max_val), random.randint(0, max_val)))
+
+    for a, b in test_pairs:
+        expected = 1 if a >= b else 0
+
+        input_values = []
+        for i in range(bitwidth):
+            input_values.append((a >> i) & 1)
+        for i in range(bitwidth):
+            input_values.append((b >> i) & 1)
+
+        result = emulator.run_program(program, input_values)
+
+        if result == expected:
+            passed += 1
+        else:
+            failed += 1
+            if failed <= 5:
+                print(f"  FAIL: ge({a}, {b}) = expected {expected}, got {result}")
+
+    return passed, failed
+
+
+def verify_ifelse(
+    bitwidth: int, program: Program, num_tests: int = 100
+) -> Tuple[int, int]:
+    """Verify ifelse function (bit-by-bit mux: out[k] = cond[k] ? A[k] : B[k]).
+
+    Input layout is interleaved: I_{3k}=cond[k], I_{3k+1}=A[k], I_{3k+2}=B[k].
+    """
+    passed = 0
+    failed = 0
+
+    emulator = Emulator(bitwidth=bitwidth)
+
+    import random
+    random.seed(42)
+    mask = (1 << bitwidth) - 1
+    max_val = min(mask, (1 << 16) - 1)
+
+    test_triples = [
+        (0, 0, 0),
+        (mask, 0, mask),
+        (mask, mask, 0),
+        (0, mask, 0),
+    ]
+    for _ in range(num_tests - len(test_triples)):
+        test_triples.append((
+            random.randint(0, mask),
+            random.randint(0, max_val),
+            random.randint(0, max_val),
+        ))
+
+    for cond, A, B in test_triples:
+        # Compute expected: bit-by-bit mux
+        expected = 0
+        for k in range(bitwidth):
+            c_bit = (cond >> k) & 1
+            a_bit = (A >> k) & 1
+            b_bit = (B >> k) & 1
+            expected |= (a_bit if c_bit else b_bit) << k
+
+        # Interleaved input: I_{3k}=cond[k], I_{3k+1}=A[k], I_{3k+2}=B[k]
+        input_values = []
+        for k in range(bitwidth):
+            input_values.append((cond >> k) & 1)
+            input_values.append((A >> k) & 1)
+            input_values.append((B >> k) & 1)
+
+        result = emulator.run_program(program, input_values)
+
+        if result == expected:
+            passed += 1
+        else:
+            failed += 1
+            if failed <= 5:
+                print(f"  FAIL: ifelse(cond={cond:#x}, A={A:#x}, B={B:#x}) = "
+                      f"expected {expected:#x}, got {result:#x}")
+
+    return passed, failed
+
+
+def verify_fa(program: Program) -> Tuple[int, int]:
+    """Verify full adder (3 single-bit inputs: A, B, Cin; 2 outputs: Sum, Carry).
+
+    Input: I0=A, I1=B, I2=Cin. Output: O0=Sum, O1=Carry.
+    Result is encoded as Sum | (Carry << 1).
+    """
+    passed = 0
+    failed = 0
+
+    emulator = Emulator(bitwidth=1)
+
+    for A in range(2):
+        for B in range(2):
+            for Cin in range(2):
+                expected_sum = A ^ B ^ Cin
+                expected_carry = (A & B) | (B & Cin) | (A & Cin)
+                expected = expected_sum | (expected_carry << 1)
+
+                input_values = [A, B, Cin]
+                result = emulator.run_program(program, input_values)
+
+                if result == expected:
+                    passed += 1
+                else:
+                    failed += 1
+                    print(f"  FAIL: fa({A}, {B}, {Cin}) = "
+                          f"expected sum={expected_sum} carry={expected_carry}, "
+                          f"got {result:#b}")
+
+    return passed, failed
+
+
 def main():
     parser = argparse.ArgumentParser(description="Verify AMBIT microprograms")
     parser.add_argument("files", nargs="*", help="Program files to verify")
@@ -860,7 +1173,8 @@ def main():
     )
     parser.add_argument(
         "--function",
-        choices=["abs", "bitcount", "add", "sub", "eq", "auto"],
+        choices=["abs", "bitcount", "add", "sub", "eq", "mul", "min", "max",
+                 "gt", "ge", "ifelse", "fa", "auto"],
         default="auto",
         help="Function to verify (auto-detect from filename)",
     )
@@ -885,9 +1199,12 @@ def main():
         filename = os.path.basename(filepath)
 
         # Detect function and bitwidth
+        name_without_ext = filename.replace(".txt", "")
         if args.function == "auto":
-            name_without_ext = filename.replace(".txt", "")
-            if name_without_ext.startswith("abs"):
+            if name_without_ext == "fa":
+                function = "fa"
+                bitwidth = 1
+            elif name_without_ext.startswith("abs"):
                 function = "abs"
                 bitwidth = int(name_without_ext[3:])
             elif name_without_ext.startswith("bitcount"):
@@ -902,13 +1219,32 @@ def main():
             elif name_without_ext.startswith("eq"):
                 function = "eq"
                 bitwidth = int(name_without_ext[2:])
+            elif name_without_ext.startswith("mul"):
+                function = "mul"
+                bitwidth = int(name_without_ext[3:])
+            elif name_without_ext.startswith("min"):
+                function = "min"
+                bitwidth = int(name_without_ext[3:])
+            elif name_without_ext.startswith("max"):
+                function = "max"
+                bitwidth = int(name_without_ext[3:])
+            elif name_without_ext.startswith("gt"):
+                function = "gt"
+                bitwidth = int(name_without_ext[2:])
+            elif name_without_ext.startswith("ge"):
+                function = "ge"
+                bitwidth = int(name_without_ext[2:])
+            elif name_without_ext.startswith("ifelse"):
+                function = "ifelse"
+                bitwidth = int(name_without_ext[6:])
             else:
                 print(f"Skipping {filename}: cannot detect function")
                 continue
         else:
             function = args.function
-            name_without_ext = filename.replace(".txt", "")
-            if function == "abs":
+            if function == "fa":
+                bitwidth = 1
+            elif function == "abs":
                 bitwidth = int(name_without_ext[3:])
             elif function == "add":
                 bitwidth = int(name_without_ext[3:])
@@ -916,10 +1252,23 @@ def main():
                 bitwidth = int(name_without_ext[3:])
             elif function == "eq":
                 bitwidth = int(name_without_ext[2:])
+            elif function == "mul":
+                bitwidth = int(name_without_ext[3:])
+            elif function == "min":
+                bitwidth = int(name_without_ext[3:])
+            elif function == "max":
+                bitwidth = int(name_without_ext[3:])
+            elif function == "gt":
+                bitwidth = int(name_without_ext[2:])
+            elif function == "ge":
+                bitwidth = int(name_without_ext[2:])
+            elif function == "ifelse":
+                bitwidth = int(name_without_ext[6:])
             else:
                 bitwidth = int(name_without_ext[8:])
 
-        print(f"\nVerifying {filename} ({function}{bitwidth})...")
+        suffix = "" if function == "fa" else str(bitwidth)
+        print(f"\nVerifying {filename} ({function}{suffix})...")
 
         try:
             program = Program.parse_file(filepath)
@@ -934,6 +1283,20 @@ def main():
                 passed, failed = verify_sub(bitwidth, program, args.num_tests)
             elif function == "eq":
                 passed, failed = verify_eq(bitwidth, program, args.num_tests)
+            elif function == "mul":
+                passed, failed = verify_mul(bitwidth, program, args.num_tests)
+            elif function == "min":
+                passed, failed = verify_min(bitwidth, program, args.num_tests)
+            elif function == "max":
+                passed, failed = verify_max(bitwidth, program, args.num_tests)
+            elif function == "gt":
+                passed, failed = verify_gt(bitwidth, program, args.num_tests)
+            elif function == "ge":
+                passed, failed = verify_ge(bitwidth, program, args.num_tests)
+            elif function == "ifelse":
+                passed, failed = verify_ifelse(bitwidth, program, args.num_tests)
+            elif function == "fa":
+                passed, failed = verify_fa(program)
             else:
                 passed, failed = verify_bitcount(bitwidth, program, args.num_tests)
 
